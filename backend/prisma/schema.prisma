@@ -1,0 +1,422 @@
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  runtime                = "nodejs"
+  moduleFormat           = "cjs"
+  generatedFileExtension = "cts"
+  importFileExtension    = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  LEARNER
+  ADMIN
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum ResourceType {
+  BOOK
+  VIDEO
+  COURSE
+  DOCUMENTATION
+  INTERACTIVE
+  PRACTICE
+  PROJECT
+  ARTICLE
+  CERTIFICATION
+}
+
+enum TopicStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum PricingClassification {
+  FREE
+  FREEMIUM
+  PAID
+  UNKNOWN
+}
+
+enum ResourceVerificationStatus {
+  UNVERIFIED
+  VERIFIED_FREE
+  VERIFIED
+  REVOKED
+}
+
+enum AssessmentStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum AssessmentEvidenceStatus {
+  ASSESSED
+  PROVISIONAL
+  INSUFFICIENT_EVIDENCE
+}
+
+model User {
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  passwordHash    String
+  role            Role             @default(LEARNER)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  preferences     UserPreferences?
+  roadmaps        UserRoadmap[]
+  progress        UserProgress[]
+  skills          UserSkill[]
+  recommendations Recommendation[]
+  learningHistory LearningEvent[]
+  assessments     AssessmentAttempt[]
+}
+
+model UserPreferences {
+  userId            String              @id
+  interests         String[]            @default([])
+  experienceLevel   Difficulty          @default(BEGINNER)
+  weeklyHours       Int                 @default(5)
+  goalNote          String?
+  careerGoal        String?
+  background        String?
+  preferredLanguage String              @default("English")
+  preferredResourceTypes ResourceType[] @default([])
+  preferredPricing  PricingClassification[] @default([])
+  tracks            UserTrackInterest[]
+  user              User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt         DateTime            @updatedAt
+}
+
+model Track {
+  id              String              @id @default(cuid())
+  slug            String              @unique
+  title           String
+  category        String
+  description     String
+  difficulty      Difficulty          @default(BEGINNER)
+  estimatedWeeks  Int
+  estimatedHours  Int                 @default(120)
+  learningObjectives String[]         @default([])
+  expectedOutcomes String[]           @default([])
+  familyId        String?
+  active          Boolean             @default(true)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  skills          TrackSkill[]
+  stages          RoadmapStage[]
+  roadmaps        UserRoadmap[]
+  recommendations Recommendation[]
+  interestedUsers UserTrackInterest[]
+  family          TrackFamily?        @relation(fields: [familyId], references: [id], onDelete: SetNull)
+
+  @@index([category, difficulty])
+  @@index([familyId, difficulty])
+}
+
+model TrackFamily {
+  id                 String                @id @default(cuid())
+  slug               String                @unique
+  title              String
+  category           String
+  description        String
+  learningObjectives String[]              @default([])
+  expectedOutcomes   String[]              @default([])
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  tracks             Track[]
+  resources          ResourceFamily[]
+  questions          AssessmentQuestion[]
+  prerequisites      TrackFamilyPrerequisite[] @relation("FamilyNext")
+  dependents         TrackFamilyPrerequisite[] @relation("FamilyPrevious")
+  assessments        AssessmentAttempt[]
+}
+
+model TrackFamilyPrerequisite {
+  familyId        String
+  prerequisiteId  String
+  family          TrackFamily @relation("FamilyNext", fields: [familyId], references: [id], onDelete: Cascade)
+  prerequisite    TrackFamily @relation("FamilyPrevious", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([familyId, prerequisiteId])
+}
+
+model Skill {
+  id              String              @id @default(cuid())
+  slug            String              @unique
+  name            String
+  description     String              @default("")
+  trackSkills     TrackSkill[]
+  topics          RoadmapTopic[]
+  resources       ResourceSkill[]
+  prerequisites   SkillPrerequisite[] @relation("SkillNext")
+  dependents      SkillPrerequisite[] @relation("SkillPrevious")
+  progress        UserProgress[]
+  userSkills      UserSkill[]
+  learningHistory LearningEvent[]
+  assessmentQuestions AssessmentQuestion[]
+}
+
+model TrackSkill {
+  trackId        String
+  skillId        String
+  order          Int
+  targetLevel    Int    @default(60)
+  estimatedHours Int    @default(10)
+  track          Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  skill          Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([trackId, skillId])
+  @@unique([trackId, order])
+}
+
+model UserTrackInterest {
+  userId      String
+  trackId     String
+  createdAt   DateTime        @default(now())
+  preferences UserPreferences @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  track       Track           @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@id([userId, trackId])
+}
+
+model SkillPrerequisite {
+  skillId        String
+  prerequisiteId String
+  skill          Skill  @relation("SkillNext", fields: [skillId], references: [id], onDelete: Cascade)
+  prerequisite   Skill  @relation("SkillPrevious", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+
+  @@id([skillId, prerequisiteId])
+}
+
+model RoadmapStage {
+  id             String         @id @default(cuid())
+  trackId        String
+  title          String
+  description    String         @default("")
+  order          Int
+  estimatedHours Int            @default(10)
+  learningObjectives String[]    @default([])
+  projectBrief   String?
+  track          Track          @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  topics         RoadmapTopic[]
+
+  @@unique([trackId, order])
+}
+
+model RoadmapTopic {
+  id              String          @id @default(cuid())
+  stageId         String
+  skillId         String
+  title           String
+  description     String          @default("")
+  activityType    String          @default("CONCEPT")
+  completionCriteria String       @default("")
+  estimatedMinutes Int            @default(60)
+  order           Int
+  stage           RoadmapStage    @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  skill           Skill           @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  progress        UserProgress[]
+  learningHistory LearningEvent[]
+
+  @@unique([stageId, order])
+}
+
+model Resource {
+  id                      String                     @id @default(cuid())
+  name                    String
+  description             String
+  url                     String                     @unique
+  type                    ResourceType
+  difficulty              Difficulty
+  language                String                     @default("English")
+  languages               String[]                   @default([])
+  provider                String                     @default("")
+  author                  String?
+  estimatedMinutes        Int?
+  lastReviewedAt          DateTime?
+  pricing                 PricingClassification      @default(FREE)
+  verificationStatus      ResourceVerificationStatus @default(VERIFIED_FREE)
+  verificationEvidenceUrl String?
+  verifiedAt              DateTime                   @default(now())
+  resourceSkills          ResourceSkill[]
+  families                ResourceFamily[]
+  createdAt               DateTime                   @default(now())
+
+  @@index([type, difficulty])
+  @@index([provider, language, pricing])
+}
+
+model ResourceFamily {
+  resourceId String
+  familyId   String
+  resource   Resource   @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  family     TrackFamily @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, familyId])
+  @@index([familyId])
+}
+
+model ResourceSkill {
+  resourceId String
+  skillId    String
+  resource   Resource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  skill      Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([resourceId, skillId])
+}
+
+model UserRoadmap {
+  id        String   @id @default(cuid())
+  userId    String
+  trackId   String
+  title     String
+  planSnapshot Json?
+  assessmentAttemptId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  assessmentAttempt AssessmentAttempt? @relation(fields: [assessmentAttemptId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt])
+}
+
+model UserProgress {
+  id          String        @id @default(cuid())
+  userId      String
+  skillId     String
+  topicId     String?
+  status      TopicStatus   @default(NOT_STARTED)
+  completedAt DateTime?
+  updatedAt   DateTime      @updatedAt
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill       Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  topic       RoadmapTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, topicId])
+  @@index([userId, status])
+}
+
+model UserSkill {
+  userId       String
+  skillId      String
+  level        Int      @default(0)
+  selfReported Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill        Skill    @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([userId, skillId])
+}
+
+model LearningEvent {
+  id         String        @id @default(cuid())
+  userId     String
+  skillId    String
+  topicId    String?
+  fromStatus TopicStatus?
+  toStatus   TopicStatus
+  happenedAt DateTime      @default(now())
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill      Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  topic      RoadmapTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@index([userId, happenedAt])
+}
+
+model Recommendation {
+  id          String   @id @default(cuid())
+  userId      String
+  trackId     String
+  score       Float
+  explanation String
+  scoreBreakdown Json?
+  gaps        String[] @default([])
+  startingPoint String?
+  assessmentAttemptId String?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track       Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  assessmentAttempt AssessmentAttempt? @relation(fields: [assessmentAttemptId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, trackId])
+  @@index([userId, score])
+}
+
+model AssessmentQuestion {
+  id          String       @id @default(cuid())
+  familyId    String
+  skillId     String?
+  version     Int          @default(1)
+  difficulty  Difficulty
+  prompt      String
+  explanation String       @default("")
+  active      Boolean      @default(true)
+  family      TrackFamily  @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  skill       Skill?       @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  options     AssessmentOption[]
+  answers     AssessmentAnswer[]
+
+  @@index([familyId, version, difficulty, active])
+}
+
+model AssessmentOption {
+  id         String             @id @default(cuid())
+  questionId String
+  text       String
+  isCorrect  Boolean            @default(false)
+  question   AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answers    AssessmentAnswer[]
+
+  @@index([questionId])
+}
+
+model AssessmentAttempt {
+  id                String                   @id @default(cuid())
+  userId            String
+  familyId          String
+  version           Int                      @default(1)
+  status            AssessmentStatus         @default(IN_PROGRESS)
+  evidenceStatus    AssessmentEvidenceStatus @default(INSUFFICIENT_EVIDENCE)
+  resultLevel       Difficulty?
+  score             Float?
+  answerCount       Int                      @default(0)
+  levelScores       Json?
+  weakSkills        String[]                 @default([])
+  startedAt         DateTime                 @default(now())
+  completedAt      DateTime?
+  user              User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family            TrackFamily              @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  answers           AssessmentAnswer[]
+  roadmaps          UserRoadmap[]
+  recommendations   Recommendation[]
+
+  @@index([userId, familyId, startedAt])
+}
+
+model AssessmentAnswer {
+  id          String             @id @default(cuid())
+  attemptId   String
+  questionId  String
+  optionId    String
+  isCorrect   Boolean
+  createdAt   DateTime           @default(now())
+  attempt     AssessmentAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question    AssessmentQuestion @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  option      AssessmentOption   @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId, createdAt])
+}

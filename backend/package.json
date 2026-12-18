@@ -1,0 +1,37 @@
+{
+  "name": "@techpath/backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "src/server.js",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "test": "jest --runInBand",
+    "check": "node scripts/check-syntax.js",
+    "integration:db": "node scripts/verify-overhaul.js",
+    "prisma:validate": "prisma validate --config ./prisma.config.cjs",
+    "prisma:generate": "node scripts/compile-prisma-client.js --clean && prisma generate --config ./prisma.config.cjs && node scripts/compile-prisma-client.js",
+    "db:seed": "node prisma/seed.js",
+    "db:migrate": "prisma migrate deploy --config ./prisma.config.cjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.2.0",
+    "express": "^5.0.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.0.0",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "jest": "^30.0.0",
+    "prisma": "7.10.1",
+    "supertest": "^7.0.0"
+  }
+}

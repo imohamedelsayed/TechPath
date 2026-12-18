@@ -1,0 +1,33 @@
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Dependencies and generated output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
+backend/src/generated/prisma/
+
+# Logs and editor/OS state
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local AI agent tools
+.agents/
+
+# Internal planning files
+.planning/
+
+# Python generated files
+__pycache__/
+*.py[cod]
